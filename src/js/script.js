@@ -63,9 +63,10 @@ let lang = "en",
 try {
   if (localStorage.getItem("language") === "ru") lang = "ru";
 } catch {}
-function link(label, url) {
+function link(label, url, newTab = false) {
+  const attrs = newTab ? ' target="_blank" rel="noopener noreferrer"' : "";
   return url
-    ? `<a href="${url}">${label} ${arrow}</a>`
+    ? `<a href="${url}"${attrs}>${label} ${arrow}</a>`
     : `<span>${label} · ${copy[lang].soon}</span>`;
 }
 function links(p) {
@@ -82,14 +83,30 @@ function showCase(i) {
   active = i;
   const t = copy[lang],
     item = t.items[i];
-  dialog.innerHTML = `<button class="close">${t.close} ×</button><small>${index(i)}</small><h2 id="case-name">${item.name}</h2><p>${item.type}</p>${["task", "solution", "architecture"].map((key, j) => `<h3>${t.fields[j]}</h3><p>${item[key]}</p>`).join("")}${links(projects[i])}`;
-  $(".close").onclick = () => dialog.close();
-  const toggle = $(".switch").cloneNode(true);
-  toggle.onclick = $(".switch").onclick;
-  dialog.prepend(toggle);
+  const top = dialog.open ? dialog.scrollTop : 0;
+  const atEnd = top > 0 && top + dialog.clientHeight >= dialog.scrollHeight - 1;
+  if (!dialog.open) {
+    dialog.innerHTML = `
+      <div class="case-head"><small>${index(i)}</small><button type="button" class="close"></button></div>
+      <div class="case-content"></div>
+      <div class="case-foot">${links(projects[i])}</div>`;
+    dialog.querySelector(".close").onclick = () => dialog.close();
+    const source = $("header .switch");
+    const toggle = source.cloneNode(true);
+    toggle.onclick = source.onclick;
+    dialog.querySelector(".case-foot").append(toggle);
+  }
+  dialog.querySelector(".close").textContent = `${t.close} ×`;
+  dialog.querySelector(".case-content").innerHTML = `
+    <h2 id="case-name">${item.name}</h2><p>${item.type}</p>
+    ${["task", "solution", "architecture"].map((key, j) => `<h3>${t.fields[j]}</h3><p>${item[key]}</p>`).join("")}`;
+  const toggle = dialog.querySelector(".switch");
+  toggle.setAttribute("aria-label", t.language);
+  toggle.querySelectorAll("button").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.lang === lang));
+  });
   if (!dialog.open) dialog.showModal();
-  else
-    toggle.querySelector("[aria-pressed=true]").focus({ preventScroll: true });
+  dialog.scrollTop = atEnd ? dialog.scrollHeight : top;
 }
 dialog.onclick = (e) => {
   if (e.target === dialog) {
@@ -118,7 +135,6 @@ function openPreview(trigger, image, t) {
   viewer.querySelector("strong").textContent = image.alt;
   const viewport = viewer.querySelector(".viewport");
   const [fit, original, close] = viewer.querySelectorAll("button");
-  viewport.style.setProperty("--ratio", image.naturalWidth / image.naturalHeight);
   viewport.append(image.cloneNode());
   function setScale(full) {
     viewport.classList.toggle("original", full);
@@ -126,6 +142,16 @@ function openPreview(trigger, image, t) {
     original.setAttribute("aria-pressed", String(full));
     viewport.scrollTo(0, 0);
   }
+  function updateZoom() {
+    // Measure without scrollbars, which may still be visible at 1:1.
+    const { width, height } = viewport.getBoundingClientRect();
+    const padding = parseFloat(getComputedStyle(viewport).paddingTop);
+    const fits = image.naturalWidth <= width - 2 * padding &&
+      image.naturalHeight <= height - 2 * padding;
+    if (fits && viewport.classList.contains("original")) setScale(false);
+    fit.disabled = original.disabled = fits;
+  }
+  const resize = new ResizeObserver(updateZoom);
   fit.onclick = () => setScale(false);
   original.onclick = () => setScale(true);
   close.onclick = () => viewer.close();
@@ -133,11 +159,14 @@ function openPreview(trigger, image, t) {
     if (target === viewer || target === viewport) viewer.close();
   };
   viewer.onclose = () => {
+    resize.disconnect();
     viewer.remove();
     trigger.focus({ preventScroll: true });
   };
   document.body.append(viewer);
   viewer.showModal();
+  updateZoom();
+  resize.observe(viewport, { box: "border-box" });
 }
 
 function paired(get) {
@@ -175,7 +204,7 @@ function render() {
       localStorage.setItem("language", lang);
     } catch {}
     render();
-    $(".switch [aria-pressed=true]").focus({ preventScroll: true });
+    if (!dialog.open) $("header .switch [aria-pressed=true]").focus({ preventScroll: true });
   };
   $("main").innerHTML =
     `<div id="home"><div><h1>${paired((d) => d.heading.join("<br>") + "<b>.</b>")}</h1><p>${paired((d) => d.description)}</p><div class="actions"><a href="#work">${t.actions[0]}${arrow}</a><a href="#contact">${t.actions[1]}${arrow}</a></div></div>${diagram}</div>
@@ -186,7 +215,7 @@ function render() {
       })
       .join("")}</div></section>
 <section id="approach"><h2>${t.approach}</h2>${t.methods.map((_, j) => `<div class="row"><h3>${paired((d) => d.methods[j][0])}</h3><p>${paired((d) => d.methods[j][1])}</p></div>`).join("")}</section>
-<section id="contact"><h2>${contact.name || t.contact}</h2><div class="links">${link("Telegram", contact.Telegram)}${link("GitHub", contact.GitHub)}${contact.email ? `<div class="email"><a href="mailto:${contact.email}">${contact.email}</a><button id="copy" aria-live="polite">${t[status || "copy"]}</button></div>` : link(t.email, "")}</div></section>`;
+<section id="contact"><h2>${t.contact}</h2><div class="links">${link("Telegram", contact.Telegram, true)}${link("GitHub", contact.GitHub)}${contact.email ? `<div class="email"><a href="mailto:${contact.email}">${contact.email}</a><button id="copy" aria-live="polite">${t[status || "copy"]}</button></div>` : link(t.email, "")}</div></section>`;
   document.querySelectorAll("figure img").forEach((img) => {
     const reveal = () => {
       if (!img.naturalWidth || !img.hidden) return;

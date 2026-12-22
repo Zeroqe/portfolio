@@ -270,7 +270,7 @@ article [data-case],
   border: $line;
   border-radius: 8px;
   justify-content: space-between;
-  margin-top: 16px;
+  margin-top: 8px;
   padding: 12px 16px;
 }
 article [data-case]:hover,
@@ -322,8 +322,33 @@ dialog::backdrop {
 body:has(dialog[open]) {
   overflow: hidden;
 }
-.close {
-  float: right;
+.case-head,
+.case-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.case-head .close {
+  min-height: 44px;
+  padding: 0 12px;
+  margin-right: -12px;
+  white-space: nowrap;
+  flex: none;
+}
+.case-foot {
+  margin-top: 24px;
+  padding-top: 12px;
+  border-top: $line;
+  .switch {
+    flex: none;
+    margin-right: -12px;
+  }
+  .switch button {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
 }
 dialog h2,
 dialog h3 {
@@ -333,7 +358,7 @@ dialog h3 {
   font-size: 18px;
 }
 dialog .links {
-  margin-top: 28px;
+  margin-top: 0;
 }
 @media (min-width: 740px) {
   nav {
@@ -406,13 +431,6 @@ dialog .links {
     transition: none !important;
   }
 }
-dialog .switch {
-  float: right;
-  margin-top: -12px;
-}
-dialog h2 {
-  clear: both;
-}
 
 main :is(h1, h2, h3, p, small):has(> span[lang]) {
   display: grid;
@@ -434,8 +452,17 @@ h1 span {
 #home p {
   text-wrap: pretty;
 }
-article .links {
-  font-size: 12px;
+article .links,
+dialog .links {
+  font-size: 16px;
+  a {
+    min-height: 44px;
+    gap: 8px;
+    &:hover, &:focus-visible {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+  }
   gap: 12px;
 }
 
@@ -495,10 +522,16 @@ figure button {
       background: $lime;
       color: #101214;
     }
+    &:disabled {
+      cursor: default;
+      color: #abb3b7;
+      background: transparent;
+    }
   }
 }
 .viewport {
-  container-type: size;
+  min-width: 0;
+  padding: clamp(12px, 2vw, 32px);
   overflow: auto;
   overscroll-behavior: contain;
   display: flex;
@@ -508,11 +541,16 @@ figure button {
     display: block;
     margin: auto;
     flex: none;
-    width: min(100%, 100cqh * var(--ratio));
+    width: auto;
     height: auto;
+    max-width: 100%;
+    max-height: 100%;
     object-fit: contain;
+    outline: 1px solid #ffffff26;
+    box-shadow: 0 4px 16px #0003;
   }
   &.original img {
-    width: auto;
+    max-width: none;
+    max-height: none;
   }
 }
